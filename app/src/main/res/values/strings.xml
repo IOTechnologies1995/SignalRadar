@@ -1,0 +1,51 @@
+<resources>
+    <string name="app_name">SignalRadar</string>
+
+    <!-- Navigation Tabs -->
+    <string name="nav_radar">Radar</string>
+    <string name="nav_analyzer">Analyzer</string>
+    <string name="nav_sources">Sources</string>
+
+    <!-- Permissions & Radio Banners -->
+    <string name="permission_banner_title">Radio, Bluetooth &amp; Location Sensors Needed</string>
+    <string name="permission_banner_body">Android requires Location, Phone State, and Nearby Devices (Bluetooth) access to plot live Wi-Fi, cellular, and BLE signals.</string>
+    <string name="permission_grant_cta">Grant Access</string>
+    <string name="permission_settings_cta">Open Settings</string>
+    <string name="wifi_disabled_notice">Wi-Fi radio is disabled. Enable Wi-Fi to scan nearby access points.</string>
+    <string name="bluetooth_disabled_notice">Bluetooth radio is off. Enable Bluetooth to track nearby BLE devices.</string>
+
+    <!-- Radar Controls & HUD -->
+    <string name="filter_all">All</string>
+    <string name="filter_wifi">Wi-Fi</string>
+    <string name="filter_cellular">Cellular</string>
+    <string name="filter_bluetooth">Bluetooth</string>
+    <string name="mode_heading_up">Heading Up</string>
+    <string name="mode_north_up">North Up</string>
+    <string name="action_reset_sweep">Calibrate Sweep</string>
+    <string name="action_refresh_scan">Scan Now</string>
+    <string name="radar_empty_title">Scanning RF Environment</string>
+    <string name="radar_empty_subtitle">Grant radio permissions or enable Wi-Fi, Cellular, or Bluetooth to plot live signal sources on the radar.</string>
+
+    <!-- Target Lock & Optimization -->
+    <string name="target_lock_header">Target Lock</string>
+    <string name="bearing_confidence_initial">Sweep 360° to lock bearing</string>
+    <string name="bearing_confidence_calibrating">Calibrating direction…</string>
+    <string name="bearing_confidence_locked">Bearing Locked</string>
+    <string name="optimization_header">Signal Optimization</string>
+    <string name="turn_aligned">Aligned with peak signal</string>
+
+    <!-- Analyzer -->
+    <string name="analyzer_timeline_title">Live Signal Timeline (60s)</string>
+    <string name="analyzer_spectrum_title">Wi-Fi Channel Spectrum</string>
+    <string name="analyzer_cellular_title">Cellular RF Diagnostics</string>
+    <string name="analyzer_bluetooth_title">Bluetooth LE Proximity Diagnostics</string>
+    <string name="band_24_ghz">2.4 GHz</string>
+    <string name="band_5_ghz">5 GHz</string>
+    <string name="recommended_channel_label">Best Channel</string>
+
+    <!-- Sources & Walk Test -->
+    <string name="sources_directory_title">Detected Sources</string>
+    <string name="walk_test_title">Walk-Test Checkpoints</string>
+    <string name="pin_spot_cta">Pin Spot</string>
+    <string name="locate_on_radar">Locate</string>
+</resources>

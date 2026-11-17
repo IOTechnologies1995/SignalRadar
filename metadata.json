@@ -1,0 +1,6 @@
+{
+  "name": "SignalRadar",
+  "description": "Real-time cellular and Wi-Fi signal strength analyzer that plots nearby RF sources on an interactive compass radar map for signal optimization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
