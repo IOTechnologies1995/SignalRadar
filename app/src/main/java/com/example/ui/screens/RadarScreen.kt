@@ -32,6 +32,8 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -79,9 +81,12 @@ fun RadarScreen(
     onSelectFilter: (RadioFilter) -> Unit,
     onToggleOrientationMode: () -> Unit,
     onToggleSweepAnimation: () -> Unit,
+    onToggleSoundEffects: () -> Unit,
     onResetSweepCalibration: () -> Unit,
     onManualScan: () -> Unit,
     onToggleTheme: () -> Unit,
+    onSweepPulse: () -> Unit,
+    onZoomInteraction: () -> Unit,
     onRequestPermissions: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onOpenWifiSettings: () -> Unit,
@@ -104,6 +109,7 @@ fun RadarScreen(
                 ) {
                     RadarTopHudBar(
                         state = state,
+                        onToggleSoundEffects = onToggleSoundEffects,
                         onToggleSweepAnimation = onToggleSweepAnimation,
                         onManualScan = onManualScan,
                         onToggleTheme = onToggleTheme,
@@ -120,6 +126,8 @@ fun RadarScreen(
                     RadarScopeSection(
                         state = state,
                         onSelectSource = onSelectSource,
+                        onSweepPulse = onSweepPulse,
+                        onZoomInteraction = onZoomInteraction,
                     )
                 }
 
@@ -174,6 +182,7 @@ fun RadarScreen(
                 item {
                     RadarTopHudBar(
                         state = state,
+                        onToggleSoundEffects = onToggleSoundEffects,
                         onToggleSweepAnimation = onToggleSweepAnimation,
                         onManualScan = onManualScan,
                         onToggleTheme = onToggleTheme,
@@ -215,6 +224,8 @@ fun RadarScreen(
                     RadarScopeSection(
                         state = state,
                         onSelectSource = onSelectSource,
+                        onSweepPulse = onSweepPulse,
+                        onZoomInteraction = onZoomInteraction,
                     )
                 }
 
@@ -248,6 +259,7 @@ fun RadarScreen(
 @Composable
 private fun RadarTopHudBar(
     state: SignalRadarUiState,
+    onToggleSoundEffects: () -> Unit,
     onToggleSweepAnimation: () -> Unit,
     onManualScan: () -> Unit,
     onToggleTheme: () -> Unit,
@@ -272,7 +284,10 @@ private fun RadarTopHudBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Box(
                         modifier = Modifier
                             .size(9.dp)
@@ -280,26 +295,43 @@ private fun RadarTopHudBar(
                             .background(signalColors.excellent)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "SignalRadar",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(8.dp),
-                    ) {
+                    Column {
                         Text(
-                            text = "${state.deviceAzimuthDeg.roundToInt()}° ${BearingSolver.cardinalLabel(state.deviceAzimuthDeg)}",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "SignalRadar",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "${state.deviceAzimuthDeg.roundToInt()}° ${BearingSolver.cardinalLabel(state.deviceAzimuthDeg)} • LIVE",
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            maxLines = 1,
                         )
                     }
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onToggleSoundEffects,
+                        modifier = Modifier.testTag("toggle_sound_button"),
+                    ) {
+                        Icon(
+                            imageVector = if (state.soundEffectsEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                            contentDescription = if (state.soundEffectsEnabled) {
+                                stringResource(R.string.action_sound_on)
+                            } else {
+                                stringResource(R.string.action_sound_off)
+                            },
+                            tint = if (state.soundEffectsEnabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
                     IconButton(
                         onClick = onToggleSweepAnimation,
                         modifier = Modifier.testTag("toggle_sweep_button"),
@@ -479,6 +511,8 @@ private fun RadarControlsRow(
 private fun RadarScopeSection(
     state: SignalRadarUiState,
     onSelectSource: (String) -> Unit,
+    onSweepPulse: () -> Unit,
+    onZoomInteraction: () -> Unit,
 ) {
     val signalColors = LocalSignalColors.current
     Column(
@@ -493,6 +527,8 @@ private fun RadarScopeSection(
             sweepAnimationEnabled = state.sweepAnimationEnabled,
             bestDirectionAzimuthDeg = state.bestDirectionAzimuthDeg,
             onSelectSource = onSelectSource,
+            onSweepPulse = onSweepPulse,
+            onZoomInteraction = onZoomInteraction,
         )
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -509,7 +545,7 @@ private fun RadarScopeSection(
             Spacer(modifier = Modifier.width(12.dp))
             LegendDot(color = signalColors.bluetooth, text = "BT (${state.filteredSources.count { it.radioType == RadioType.BLUETOOTH }})")
             Spacer(modifier = Modifier.width(12.dp))
-            LegendDot(color = signalColors.excellent, text = "Tap blip")
+            LegendDot(color = signalColors.excellent, text = stringResource(R.string.radar_zoom_hint))
         }
     }
 }

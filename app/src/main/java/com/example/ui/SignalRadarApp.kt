@@ -35,6 +35,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
@@ -70,7 +74,23 @@ fun SignalRadarApp(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var promptedOnce by rememberSaveable { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> viewModel.setForegroundActive(true)
+                Lifecycle.Event.ON_PAUSE -> viewModel.setForegroundActive(false)
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.setForegroundActive(false)
+        }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -223,9 +243,12 @@ private fun ActiveTabContent(
             onSelectFilter = viewModel::setRadioFilter,
             onToggleOrientationMode = viewModel::toggleOrientationMode,
             onToggleSweepAnimation = viewModel::toggleSweepAnimation,
+            onToggleSoundEffects = viewModel::toggleSoundEffects,
             onResetSweepCalibration = viewModel::resetSweepCalibration,
             onManualScan = viewModel::triggerManualScan,
             onToggleTheme = viewModel::toggleTheme,
+            onSweepPulse = viewModel::onRadarSweepPulse,
+            onZoomInteraction = viewModel::onZoomInteraction,
             onRequestPermissions = onRequestPermissions,
             onOpenAppSettings = onOpenAppSettings,
             onOpenWifiSettings = onOpenWifiSettings,

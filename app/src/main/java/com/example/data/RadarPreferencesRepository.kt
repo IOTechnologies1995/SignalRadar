@@ -23,6 +23,7 @@ data class RadarPreferences(
     val sweepAnimationEnabled: Boolean = true,
     val analyzerBand: WifiBand = WifiBand.BAND_2_4_GHZ,
     val darkTheme: Boolean = true,
+    val soundEffectsEnabled: Boolean = true,
 )
 
 class RadarPreferencesRepository(private val context: Context) {
@@ -32,6 +33,7 @@ class RadarPreferencesRepository(private val context: Context) {
         val SWEEP_ANIMATION = booleanPreferencesKey("sweep_animation")
         val ANALYZER_BAND = stringPreferencesKey("analyzer_band")
         val DARK_THEME = booleanPreferencesKey("dark_theme")
+        val SOUND_EFFECTS = booleanPreferencesKey("sound_effects")
     }
 
     val preferencesFlow: Flow<RadarPreferences> = context.radarPreferencesDataStore.data.map { prefs ->
@@ -47,6 +49,7 @@ class RadarPreferencesRepository(private val context: Context) {
                 runCatching { WifiBand.valueOf(it) }.getOrNull()
             } ?: WifiBand.BAND_2_4_GHZ,
             darkTheme = prefs[Keys.DARK_THEME] ?: true,
+            soundEffectsEnabled = prefs[Keys.SOUND_EFFECTS] ?: true,
         )
     }
 
@@ -68,5 +71,9 @@ class RadarPreferencesRepository(private val context: Context) {
 
     suspend fun setDarkTheme(dark: Boolean) {
         context.radarPreferencesDataStore.edit { it[Keys.DARK_THEME] = dark }
+    }
+
+    suspend fun setSoundEffectsEnabled(enabled: Boolean) {
+        context.radarPreferencesDataStore.edit { it[Keys.SOUND_EFFECTS] = enabled }
     }
 }

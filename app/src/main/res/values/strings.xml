@@ -23,6 +23,13 @@
     <string name="mode_north_up">North Up</string>
     <string name="action_reset_sweep">Calibrate Sweep</string>
     <string name="action_refresh_scan">Scan Now</string>
+    <string name="action_sound_on">Sound effects on</string>
+    <string name="action_sound_off">Sound effects muted</string>
+    <string name="action_zoom_in">Zoom in radar</string>
+    <string name="action_zoom_out">Zoom out radar</string>
+    <string name="action_zoom_reset">Reset radar zoom</string>
+    <string name="action_focus_target">Center on locked transmitter</string>
+    <string name="radar_zoom_hint">Pinch to zoom • Tap blip</string>
     <string name="radar_empty_title">Scanning RF Environment</string>
     <string name="radar_empty_subtitle">Grant radio permissions or enable Wi-Fi, Cellular, or Bluetooth to plot live signal sources on the radar.</string>
 

@@ -3,6 +3,8 @@ package com.example.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.audio.RadarSoundEffect
+import com.example.audio.RadarSoundEngine
 import com.example.data.RadarPreferences
 import com.example.data.RadarPreferencesRepository
 import com.example.model.BearingConfidence
@@ -21,6 +23,7 @@ import com.example.rf.BearingSolver
 import com.example.rf.RawTelemetrySnapshot
 import com.example.rf.SignalOptimizationEngine
 import com.example.rf.SignalTelemetryDataSource
+import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,6 +52,7 @@ data class SignalRadarUiState(
     val sweepAnimationEnabled: Boolean = true,
     val analyzerBand: WifiBand = WifiBand.BAND_2_4_GHZ,
     val darkTheme: Boolean = true,
+    val soundEffectsEnabled: Boolean = true,
     val allSources: List<SignalSource> = emptyList(),
     val filteredSources: List<SignalSource> = emptyList(),
     val lockedSource: SignalSource? = null,
@@ -78,6 +82,7 @@ class SignalRadarViewModel(application: Application) : AndroidViewModel(applicat
     private val preferencesRepository = RadarPreferencesRepository(application)
     private val telemetryDataSource = SignalTelemetryDataSource(application, viewModelScope)
     private val bearingSolver = BearingSolver()
+    private val soundEngine = RadarSoundEngine()
 
     private val selectedTabFlow = MutableStateFlow(MainTab.RADAR)
     private val lockedSourceIdFlow = MutableStateFlow<String?>(null)
@@ -87,6 +92,10 @@ class SignalRadarViewModel(application: Application) : AndroidViewModel(applicat
 
     private val signalHistoryBuffer = ArrayDeque<SignalSample>(60)
     private var lastSampleTimestampMs = 0L
+    private var isForegroundActive = true
+    private var previousLockedSourceId: String? = null
+    private var previousLockedConfidence: BearingConfidence? = null
+    private var wasAlignedWithLockedTarget = false
 
     private val _uiState = MutableStateFlow(SignalRadarUiState())
     val uiState: StateFlow<SignalRadarUiState> = _uiState.asStateFlow()
@@ -110,9 +119,47 @@ class SignalRadarViewModel(application: Application) : AndroidViewModel(applicat
                 val (query, sortMode, checkpoints) = extra
                 buildUiState(raw, prefs, tab, lockedId, query, sortMode, checkpoints)
             }.collect { nextState ->
+                handleAudioStateTransitions(nextState)
                 _uiState.value = nextState
             }
         }
+    }
+
+    private fun handleAudioStateTransitions(nextState: SignalRadarUiState) {
+        if (!isForegroundActive || !nextState.soundEffectsEnabled) {
+            previousLockedSourceId = nextState.lockedSource?.id
+            previousLockedConfidence = nextState.lockedSource?.bearingConfidence
+            return
+        }
+        val locked = nextState.lockedSource
+        if (locked == null) {
+            previousLockedSourceId = null
+            previousLockedConfidence = null
+            wasAlignedWithLockedTarget = false
+            return
+        }
+
+        if (locked.id == previousLockedSourceId &&
+            previousLockedConfidence != BearingConfidence.LOCKED &&
+            locked.bearingConfidence == BearingConfidence.LOCKED
+        ) {
+            soundEngine.play(RadarSoundEffect.BEARING_LOCKED, enabled = true)
+        }
+
+        if (nextState.hasCompassSensor && locked.bearingConfidence != BearingConfidence.INITIAL) {
+            val delta = abs(BearingSolver.signedAngleDelta(nextState.deviceAzimuthDeg, locked.azimuthDegrees))
+            if (delta <= 14f && !wasAlignedWithLockedTarget && nextState.selectedTab == MainTab.RADAR) {
+                wasAlignedWithLockedTarget = true
+                soundEngine.play(RadarSoundEffect.ALIGNED_CHIME, enabled = true)
+            } else if (delta >= 24f) {
+                wasAlignedWithLockedTarget = false
+            }
+        } else {
+            wasAlignedWithLockedTarget = false
+        }
+
+        previousLockedSourceId = locked.id
+        previousLockedConfidence = locked.bearingConfidence
     }
 
     private fun buildUiState(
@@ -316,6 +363,7 @@ class SignalRadarViewModel(application: Application) : AndroidViewModel(applicat
             sweepAnimationEnabled = prefs.sweepAnimationEnabled,
             analyzerBand = prefs.analyzerBand,
             darkTheme = prefs.darkTheme,
+            soundEffectsEnabled = prefs.soundEffectsEnabled,
             allSources = allSources,
             filteredSources = filteredSources,
             lockedSource = lockedSource,
@@ -336,17 +384,47 @@ class SignalRadarViewModel(application: Application) : AndroidViewModel(applicat
         telemetryDataSource.triggerManualScan()
     }
 
+    fun setForegroundActive(active: Boolean) {
+        isForegroundActive = active
+    }
+
+    fun onRadarSweepPulse() {
+        val state = _uiState.value
+        if (isForegroundActive && state.selectedTab == MainTab.RADAR && state.sweepAnimationEnabled) {
+            soundEngine.play(RadarSoundEffect.SONAR_PING, enabled = state.soundEffectsEnabled)
+        }
+    }
+
+    fun onZoomInteraction() {
+        soundEngine.play(RadarSoundEffect.UI_TICK, enabled = _uiState.value.soundEffectsEnabled)
+    }
+
+    fun toggleSoundEffects() {
+        val next = !_uiState.value.soundEffectsEnabled
+        viewModelScope.launch { preferencesRepository.setSoundEffectsEnabled(next) }
+        if (next) {
+            soundEngine.play(RadarSoundEffect.SONAR_PING, enabled = true)
+        }
+    }
+
     fun selectTab(tab: MainTab) {
+        if (selectedTabFlow.value != tab) {
+            soundEngine.play(RadarSoundEffect.UI_TICK, enabled = _uiState.value.soundEffectsEnabled)
+        }
         selectedTabFlow.value = tab
     }
 
     fun lockSource(sourceId: String) {
         lockedSourceIdFlow.value = sourceId
+        wasAlignedWithLockedTarget = false
+        soundEngine.play(RadarSoundEffect.TARGET_LOCK, enabled = _uiState.value.soundEffectsEnabled)
     }
 
     fun locateSourceOnRadar(sourceId: String) {
         lockedSourceIdFlow.value = sourceId
+        wasAlignedWithLockedTarget = false
         selectedTabFlow.value = MainTab.RADAR
+        soundEngine.play(RadarSoundEffect.TARGET_LOCK, enabled = _uiState.value.soundEffectsEnabled)
     }
 
     fun toggleOrientationMode() {
@@ -355,33 +433,41 @@ class SignalRadarViewModel(application: Application) : AndroidViewModel(applicat
         } else {
             RadarOrientationMode.HEADING_UP
         }
+        soundEngine.play(RadarSoundEffect.UI_TICK, enabled = _uiState.value.soundEffectsEnabled)
         viewModelScope.launch { preferencesRepository.setOrientationMode(next) }
     }
 
     fun setRadioFilter(filter: RadioFilter) {
+        soundEngine.play(RadarSoundEffect.UI_TICK, enabled = _uiState.value.soundEffectsEnabled)
         viewModelScope.launch { preferencesRepository.setRadioFilter(filter) }
     }
 
     fun toggleSweepAnimation() {
         val next = !_uiState.value.sweepAnimationEnabled
+        soundEngine.play(RadarSoundEffect.UI_TICK, enabled = _uiState.value.soundEffectsEnabled)
         viewModelScope.launch { preferencesRepository.setSweepAnimationEnabled(next) }
     }
 
     fun setAnalyzerBand(band: WifiBand) {
+        soundEngine.play(RadarSoundEffect.UI_TICK, enabled = _uiState.value.soundEffectsEnabled)
         viewModelScope.launch { preferencesRepository.setAnalyzerBand(band) }
     }
 
     fun toggleTheme() {
         val next = !_uiState.value.darkTheme
+        soundEngine.play(RadarSoundEffect.UI_TICK, enabled = _uiState.value.soundEffectsEnabled)
         viewModelScope.launch { preferencesRepository.setDarkTheme(next) }
     }
 
     fun resetSweepCalibration() {
         bearingSolver.reset()
+        wasAlignedWithLockedTarget = false
+        soundEngine.play(RadarSoundEffect.SCAN_PULSE, enabled = _uiState.value.soundEffectsEnabled)
         telemetryDataSource.triggerManualScan()
     }
 
     fun triggerManualScan() {
+        soundEngine.play(RadarSoundEffect.SCAN_PULSE, enabled = _uiState.value.soundEffectsEnabled)
         telemetryDataSource.triggerManualScan()
     }
 
@@ -390,6 +476,7 @@ class SignalRadarViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun setSortMode(mode: SourceSortMode) {
+        soundEngine.play(RadarSoundEffect.UI_TICK, enabled = _uiState.value.soundEffectsEnabled)
         sortModeFlow.value = mode
     }
 
@@ -427,14 +514,17 @@ class SignalRadarViewModel(application: Application) : AndroidViewModel(applicat
             bestChannelHint = hint,
         )
         checkpointsFlow.update { listOf(spot) + it }
+        soundEngine.play(RadarSoundEffect.CHECKPOINT_PIN, enabled = state.soundEffectsEnabled)
     }
 
     fun deleteSpotCheckpoint(id: String) {
+        soundEngine.play(RadarSoundEffect.UI_TICK, enabled = _uiState.value.soundEffectsEnabled)
         checkpointsFlow.update { list -> list.filterNot { it.id == id } }
     }
 
     override fun onCleared() {
         super.onCleared()
         telemetryDataSource.stop()
+        soundEngine.release()
     }
 }
